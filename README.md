@@ -1,7 +1,7 @@
-<p align="center"># **Chat Sidebar for DeepSeek Harness**</p>
-<p align="center"># **一个零运行时依赖的 DSH 客户端小插件**</p> 
+<p align="center"><b>Chat Sidebar for DeepSeek Harness</b></p>
+<p align="center"><b>一个零运行时依赖的 DSH 客户端小插件</b></p>
 
-<p align="center">在左侧原生工作区上方增加独立的「聊天」区，只集中展示**聊天模式**会话；同时保留原生工作区的重命名、置顶、归档、删除、Fork、拖拽排序、工作区管理等高级入口，并提供一个跨模式的全局搜索入口。</p>
+<p align="center">在左侧原生工作区上方增加独立的「聊天」区，只集中展示<b>聊天模式</b>会话；同时保留原生工作区的重命名、置顶、归档、删除、Fork、拖拽排序、工作区管理等高级入口，并提供一个跨模式的全局搜索入口。</p>
 
 ## 功能
 
@@ -39,7 +39,7 @@ dsh-chat-sidebar/
 ├─ package.json           # bundle/客户端入口、版本与脚本
 ├─ cordis.patch.yml       # profile 内的插件入口
 ├─ icon.svg               # 插件列表图标
-├─ LICENSE                # MIT
+├─ LICENSE                # GNU AGPL v3.0
 └─ README.md              # 本文件：功能与使用说明
 ```
 
@@ -51,4 +51,6 @@ dsh-chat-sidebar/
 
 ## 许可
 
-本项目遵守GNU Affero 通用公共许可证 v3.0(AGPL-3.0)
+本项目采用 [GNU Affero 通用公共许可证 v3.0](LICENSE)（AGPL-3.0-only）。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

@@ -2,7 +2,7 @@
   "name": "@local/dsh-chat-sidebar",
   "version": "0.2.3",
   "description": "A chat-mode section above the native DeepSeek Harness workspace sidebar: keeps workspace management features and adds global session search.",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "test": "node tests/plugin.test.cjs",
