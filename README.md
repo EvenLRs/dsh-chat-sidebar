@@ -1,12 +1,13 @@
-<h1 align="center"><b>Chat Sidebar for DeepSeek Harness</b></h1>
-<h1 align="center"><b>一个零运行时依赖的 DSH 客户端小插件</b></h1>
+<h3 align="center"><b>Chat Sidebar for DeepSeek Harness</b></h3>
+<h3 align="center"><b>一个零运行时依赖的 DSH 客户端小插件</b></h3>
 
-<h2 align="center">在左侧原生工作区上方增加独立的「聊天」区，只集中展示<b>聊天模式</b>会话；同时保留原生工作区的重命名、置顶、归档、删除、Fork、拖拽排序、工作区管理等高级入口，并提供一个跨模式的全局搜索入口。</h2>
+<h3 align="center">在左侧原生工作区上方增加独立的「聊天」区，只集中展示<b>聊天模式</b>会话；同时保留原生工作区的重命名、置顶、归档、删除、Fork、拖拽排序、工作区管理等高级入口，并提供一个跨模式的全局搜索入口。</h3>
 
-[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE-MITNC-1.0)
-
-[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
+<p align="center">
+  <a href="https://github.com/deepseek-ai/deepseek-harness"><img alt="powered by dsh" src="https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&amp;logo=deepseek&amp;logoColor=white"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0-only" src="https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg"></a>
+  <a href="LICENSE-MITNC-1.0"><img alt="License: MITNC-1.0" src="https://img.shields.io/badge/License-MITNC--1.0-red.svg"></a>
+</p>
 
 ## 功能
 
@@ -57,9 +58,9 @@ dsh-chat-sidebar/
 
 ## 许可
 
-本项目采用**双重许可（二选一）**，SPDX 表达式为 `AGPL-3.0-only OR LicenseRef-MITNC-1.0`。你可以任选其中一份许可证，并遵守所选许可证的全部条款：
+本项目采用**同时应用模式**（两份许可证同时适用，SPDX 表达式为 `AGPL-3.0-only AND LicenseRef-MITNC-1.0`）。同一份代码同时受以下两份许可证约束；使用、复制、修改或分发时，必须同时遵守两份许可证的全部条款：
 
 - **[AGPL-3.0-only](LICENSE)**：GNU Affero 通用公共许可证 v3.0，全文见 `LICENSE`。
 - **[MITNC-1.0](LICENSE-MITNC-1.0)**：MIT + NO CLAUDE License 1.0，全文见 `LICENSE-MITNC-1.0`。该许可证基于 MIT 风格条款，但排除 Anthropic, PBC 及其关联方、代表其行事的个人，以及由其拥有、运营或控制的爬虫、模型、产品或自动化系统；它不属于 OSI 认可的开源许可证。许可证原文与说明见 [the-shop/mitnc](https://github.com/the-shop/mitnc)。
 
-`MITNC-1.0` 不是 SPDX 标准许可证 ID，因此使用其官方自定义标识 `LicenseRef-MITNC-1.0`。本说明不构成法律建议。
+`MITNC-1.0` 不是 SPDX 标准许可证 ID，因此使用其官方自定义标识 `LicenseRef-MITNC-1.0`。两份许可证同时适用可能产生额外限制；正式使用或分发前请咨询专业律师。本说明不构成法律意见。

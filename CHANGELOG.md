@@ -8,8 +8,8 @@
 
 ### 许可证
 
-- 项目改为**双重许可（二选一）**：`AGPL-3.0-only OR LicenseRef-MITNC-1.0`。`LICENSE` 保留 GNU AGPL v3.0 全文；新增 `LICENSE-MITNC-1.0`，采用 the-shop/mitnc 的 MIT + NO CLAUDE License 1.0 原文，仅将版权行替换为 `Copyright (c) 2026 dsh-chat-sidebar contributors`。
-- `package.json` 的 `license` 更新为上述 SPDX 表达式，`files` 白名单加入 `LICENSE-MITNC-1.0`；README 顶部增加 AGPL-3.0-only 与 MITNC-1.0 两枚徽章，并在「许可」章节说明两许可证的选择关系与 MITNC-1.0 的排除条款。发布包同步重建。
+- 项目改为**同时应用模式**：`AGPL-3.0-only AND LicenseRef-MITNC-1.0`；同一份代码必须同时遵守两份许可证。`LICENSE` 保留 GNU AGPL v3.0 全文；新增 `LICENSE-MITNC-1.0`，采用 the-shop/mitnc 的 MIT + NO CLAUDE License 1.0 原文，仅将版权行替换为 `Copyright (c) 2026 dsh-chat-sidebar contributors`。
+- `package.json` 的 `license` 更新为上述 SPDX 表达式，`files` 白名单加入 `LICENSE-MITNC-1.0`；README 顶部增加 AGPL-3.0-only 与 MITNC-1.0 两枚徽章，并在「许可」章节说明两许可证同时适用的关系与 MITNC-1.0 的排除条款。发布包同步重建。
 
 ## v0.2.3 — 2026-12-22
 
