@@ -81,6 +81,4 @@ dsh-chat-sidebar/
 本项目采用**同时应用模式**（两份许可证同时适用，SPDX 表达式为 `AGPL-3.0-only AND LicenseRef-MITNC-1.0`）。同一份代码同时受以下两份许可证约束；使用、复制、修改或分发时，必须同时遵守两份许可证的全部条款：
 
 - **[AGPL-3.0-only](LICENSE)**：GNU Affero 通用公共许可证 v3.0，全文见 `LICENSE`。
-- **[MITNC-1.0](LICENSE-MITNC-1.0)**：MIT + NO CLAUDE License 1.0，全文见 `LICENSE-MITNC-1.0`。该许可证基于 MIT 风格条款，但排除 Anthropic, PBC 及其关联方、代表其行事的个人，以及由其拥有、运营或控制的爬虫、模型、产品或自动化系统；它不属于 OSI 认可的开源许可证。许可证原文与说明见 [the-shop/mitnc](https://github.com/the-shop/mitnc)。
-
-`MITNC-1.0` 不是 SPDX 标准许可证 ID，因此使用其官方自定义标识 `LicenseRef-MITNC-1.0`。两份许可证同时适用可能产生额外限制；正式使用或分发前请咨询专业律师。本说明不构成法律意见。
+- **[MITNC-1.0](LICENSE-MITNC-1.0)**：MIT + NO CLAUDE License 1.0，全文见 `LICENSE-MITNC-1.0`。该许可证基于 MIT 风格条款，但排除 Anthropic, PBC 及其关联方、代表其行事的个人，以及由其拥有、运营或控制的爬虫、模型、产品或自动化系统。许可证原文与说明见 [the-shop/mitnc](https://github.com/the-shop/mitnc)。
