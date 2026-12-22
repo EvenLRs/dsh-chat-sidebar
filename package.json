@@ -1,0 +1,37 @@
+{
+  "name": "@local/dsh-chat-sidebar",
+  "version": "0.2.3",
+  "description": "A chat-mode section above the native DeepSeek Harness workspace sidebar: keeps workspace management features and adds global session search.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/plugin.test.cjs",
+    "check": "node --check client.js && node --check index.js && node tests/plugin.test.cjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "LICENSE",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}

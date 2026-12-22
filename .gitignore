@@ -1,0 +1,9 @@
+# Local documentation intentionally not part of the initial repository upload
+README.md
+
+# Release archives
+*.zip
+
+# Local tooling
+node_modules/
+*.log
