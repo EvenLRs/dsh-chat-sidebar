@@ -4,6 +4,13 @@
 
 版本号与 `package.json` 保持一致；日期为本地时间（Asia/Shanghai）。验证环境均为 DeepSeek Harness `0.3.0-rc.4` 的 desktop profile（Windows）。
 
+## 未发布 — 2026-12-22
+
+### 许可证
+
+- 项目改为**双重许可（二选一）**：`AGPL-3.0-only OR LicenseRef-MITNC-1.0`。`LICENSE` 保留 GNU AGPL v3.0 全文；新增 `LICENSE-MITNC-1.0`，采用 the-shop/mitnc 的 MIT + NO CLAUDE License 1.0 原文，仅将版权行替换为 `Copyright (c) 2026 dsh-chat-sidebar contributors`。
+- `package.json` 的 `license` 更新为上述 SPDX 表达式，`files` 白名单加入 `LICENSE-MITNC-1.0`；README 顶部增加 AGPL-3.0-only 与 MITNC-1.0 两枚徽章，并在「许可」章节说明两许可证的选择关系与 MITNC-1.0 的排除条款。发布包同步重建。
+
 ## v0.2.3 — 2026-12-22
 
 ### 变更
@@ -24,7 +31,7 @@
 ### 文档
 
 - `README.md` 精简为功能、安装、测试与文档索引；版本变更和验证记录统一收录于本文件，兼容性与升级清单移至 [COMPATIBILITY.md](COMPATIBILITY.md)。
-- 发布包 `dsh-chat-sidebar-0.2.3.zip` 按 `package.json#files` 白名单打包，只包含运行文件与 `README.md`；`CHANGELOG.md`、`COMPATIBILITY.md` 与 `tests/` 作为开发文件留在源码仓库，不随发布包分发。
+- 发布包 `dsh-chat-sidebar-0.2.3.zip` 按 `package.json#files` 白名单打包，只包含运行文件、许可证文件与 `README.md`；`CHANGELOG.md`、`COMPATIBILITY.md` 与 `tests/` 作为开发文件留在源码仓库，不随发布包分发。
 - 应隐私要求，移除全部历史界面截图、文档中的图片嵌入/链接及发布包中的截图目录；含历史截图的旧版压缩包已从发布目录删除，发布包不再包含任何真实会话界面截图。
 
 ## v0.2.2 — 2026-12-22
