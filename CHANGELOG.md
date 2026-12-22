@@ -6,6 +6,10 @@
 
 ## 未发布 — 2026-12-22
 
+### 文档
+
+- `README.md` 补充在 DeepSeek Harness 的「插件」页通过 GitHub 仓库地址安装并启用本插件的步骤，并说明前置条件、GitHub 访问与安装源的区别、已安装副本的处理及常见排错。
+
 ### 许可证
 
 - 项目改为**同时应用模式**：`AGPL-3.0-only AND LicenseRef-MITNC-1.0`；同一份代码必须同时遵守两份许可证。`LICENSE` 保留 GNU AGPL v3.0 全文；新增 `LICENSE-MITNC-1.0`，采用 the-shop/mitnc 的 MIT + NO CLAUDE License 1.0 原文，仅将版权行替换为 `Copyright (c) 2026 dsh-chat-sidebar contributors`。
