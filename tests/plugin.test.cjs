@@ -194,8 +194,8 @@ function makeFixture() {
   return { sessions, workspaces }
 }
 
-test('package manifest is the 0.2.3 client bundle with the same host extension points', () => {
-  assert.equal(manifest.version, '0.2.3')
+test('package manifest is the 0.2.4 client bundle with the same host extension points', () => {
+  assert.equal(manifest.version, '0.2.4')
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(manifest.dsh.client.platform, 'web')
   assert.ok(manifest.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-workspace'))

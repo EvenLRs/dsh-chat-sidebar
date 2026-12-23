@@ -1,0 +1,73 @@
+name: Package DSH plugin
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Check release tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          package_version="$(node -e "const fs=require('node:fs'); process.stdout.write(JSON.parse(fs.readFileSync('package.json','utf8')).version)")"
+          if [[ "${GITHUB_REF_NAME}" != "v${package_version}" ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version v${package_version}."
+            exit 1
+          fi
+
+      - name: Check plugin and packager
+        run: |
+          node --check client.js
+          node --check index.js
+          node --check scripts/pack-release.mjs
+          node tests/plugin.test.cjs
+          node tests/pack-release.test.cjs
+
+      - name: Build installable release tarball
+        run: node scripts/pack-release.mjs --out-dir dist
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-chat-sidebar-${{ github.ref_name }}
+          path: |
+            dist/dsh-chat-sidebar-*.tgz
+            dist/dsh-chat-sidebar-*.tgz.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish or update GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/dsh-chat-sidebar-*.tgz dist/dsh-chat-sidebar-*.tgz.sha256 --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/dsh-chat-sidebar-*.tgz dist/dsh-chat-sidebar-*.tgz.sha256 \
+              --verify-tag --generate-notes --title "dsh-chat-sidebar ${GITHUB_REF_NAME}"
+          fi

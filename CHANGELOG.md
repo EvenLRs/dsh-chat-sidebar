@@ -4,7 +4,14 @@
 
 版本号与 `package.json` 保持一致；日期为本地时间（Asia/Shanghai）。验证环境均为 DeepSeek Harness `0.3.0-rc.4` 的 desktop profile（Windows）。
 
-## 未发布 — 2026-12-22
+## v0.2.4 — 2026-12-23
+
+### 打包与发布
+
+- 新增 `scripts/pack-release.mjs`：校验 `package.json#files` 覆盖插件运行时入口后，通过 `pnpm pack` 生成 DSH 插件页可直接安装的 `.tgz` 发布包（`dist/dsh-chat-sidebar-<版本>.tgz`）及 `.tgz.sha256` 校验文件；支持 `--out-dir`。
+- 新增 `.github/workflows/release.yml`：推送与包版本一致的 `v*` 标签时运行测试、生成发布包并创建/更新 GitHub Release；`workflow_dispatch` 可手动生成工作流 artifact。
+- README 补充从 GitHub Release 发布包安装、排错与维护者打包说明；`package.json` 版本升至 `0.2.4`，并新增 `pack` 脚本、把打包测试纳入 `test`/`check`；`.gitignore` 忽略 `dist/`、`*.tgz` 和 `*.sha256`。
+- 新增 `tests/pack-release.test.cjs`：验证发布包内容与 `files` 白名单完全一致、打包清单保留、校验和正确，以及缺失入口和越界路径会被拒绝。
 
 ### 文档
 

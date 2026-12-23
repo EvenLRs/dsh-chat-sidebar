@@ -34,6 +34,22 @@
 
 ## 安装与启用
 
+### 从 GitHub Release 的发布包安装
+
+GitHub Releases 中的 `dsh-chat-sidebar-<版本>.tgz` 是 DeepSeek Harness 插件页可以直接安装的发布包，已经包含全部运行文件，不需要克隆仓库或构建。
+
+1. 打开 [Releases](https://github.com/EvenLRs/dsh-chat-sidebar/releases) 页面，下载最新版本的 `dsh-chat-sidebar-<版本>.tgz`，或复制该资产的下载链接。
+   - 当前版本的直链：`https://github.com/EvenLRs/dsh-chat-sidebar/releases/download/v0.2.4/dsh-chat-sidebar-0.2.4.tgz`
+   - 通用格式：`https://github.com/EvenLRs/dsh-chat-sidebar/releases/download/v<版本>/dsh-chat-sidebar-<版本>.tgz`
+2. 在 DeepSeek Harness 左侧栏点击 **插件**，再点击右上角 **添加插件**。
+3. 在 **包名或地址** 中粘贴上面的 `.tgz` 下载链接，然后点击 **安装**。
+   - 也可以先把 `.tgz` 下载到本机，再填入文件的绝对路径，例如 `D:\Downloads\dsh-chat-sidebar-0.2.4.tgz`。DSH 根据 `.tgz` 后缀识别 tarball。
+   - 请使用 Release 中的 `.tgz` 发布包；`.zip` 不是插件页的安装格式，GitHub Releases 页面地址本身也不是 tarball，不能直接填入，请填具体 `.tgz` 资产的下载链接。
+4. 等待界面显示安装完成，然后点击 **立即启用**。如果直接关闭了对话框，请在 **插件 → 已安装插件** 中打开本插件的组合包开关。
+5. 启用后，左侧工作区上方会出现「聊天」区。启用了 HMR 的 profile 会立即重组并生效；如果界面提示需要重启，重启 DeepSeek Harness 即可。
+
+如果当前版本还没有对应的 GitHub Release，请使用下面的 GitHub 仓库安装方式，或在本地运行打包脚本后使用生成的 `.tgz`。
+
 ### 在 DeepSeek Harness 中从 GitHub 仓库安装
 
 开始前，请确认：
@@ -56,6 +72,34 @@
 - **提示已安装**：当前 profile 中已有同名组合包 `@local/dsh-chat-sidebar`。如果之前通过本地目录或开发链接安装过，请先在插件页卸载旧副本，再按上面的 GitHub 地址安装。
 - **安装成功但侧边栏没有变化**：确认本插件的组合包开关已开启、没有「未运行」或加载错误，并检查是否需要在提示后重启 DeepSeek Harness。
 
+## 打包发布包
+
+发布包由仓库内的 [scripts/pack-release.mjs](scripts/pack-release.mjs) 生成。脚本先检查 `package.json#files` 白名单是否覆盖了清单中的入口（`dsh.bundle.patch`、`exports` 中的主入口、客户端入口和图标），再调用 `pnpm pack` 生成 npm/pnpm 兼容的发布包及 SHA-256 校验文件。需要 Node.js 和 `pnpm`，不需要安装任何 npm 依赖。
+
+```sh
+pnpm run pack
+# 等价于
+node scripts/pack-release.mjs
+```
+
+默认产物：
+
+- `dist/dsh-chat-sidebar-<版本>.tgz`：可直接安装到 DeepSeek Harness 的发布包，压缩包根目录为 `package/`，只包含 `package.json` 和 `package.json#files` 中列出的运行文件、许可证与 README。
+- `dist/dsh-chat-sidebar-<版本>.tgz.sha256`：SHA-256 校验文件，可用 `sha256sum -c` 校验。
+
+可以用 `node scripts/pack-release.mjs --out-dir <目录>` 指定输出目录；`dist/` 和 `*.tgz` 已被 `.gitignore` 忽略，不会误提交发布产物。
+
+### 通过 GitHub Actions 发布
+
+[`.github/workflows/release.yml`](.github/workflows/release.yml) 会在推送与 `package.json#version` 一致的 `v*` 标签（例如 `v0.2.4`）时自动运行检查、测试和打包，然后创建或更新对应的 GitHub Release，并把 `.tgz` 与 `.sha256` 作为 Release 附件上传。之后就可以按上面的「从 GitHub Release 的发布包安装」直接安装。
+
+在 GitHub 的 Actions 页面手动运行 `Package DSH plugin` 工作流，也会构建同样的发布包并上传为工作流 artifact；手动运行不会创建 Release。打包脚本与测试也可以通过下面的命令在本地执行：
+
+```sh
+pnpm test
+pnpm run check
+```
+
 ## 文件结构
 
 ```text
@@ -74,7 +118,10 @@ dsh-chat-sidebar/
 
 - `CHANGELOG.md`：版本变更与真实界面验证记录。
 - `COMPATIBILITY.md`：依赖的扩展面、降级策略、已知边界与升级 DSH 后的真实 UI 检查清单。
+- `scripts/pack-release.mjs`：发布包打包脚本。
 - `tests/plugin.test.cjs`：无需依赖的契约与模型测试（16 项）。
+- `tests/pack-release.test.cjs`：发布包内容、校验和与白名单校验的测试（2 项）。
+- `.github/workflows/release.yml`：标签发布与手动打包的 GitHub Actions 工作流。
 
 ## 许可
 

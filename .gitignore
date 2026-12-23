@@ -1,5 +1,8 @@
 # Release archives
 *.zip
+*.tgz
+*.sha256
+dist/
 
 # Local tooling
 node_modules/

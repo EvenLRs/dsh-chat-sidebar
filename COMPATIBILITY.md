@@ -1,13 +1,13 @@
 # 兼容性说明
 
-本文说明 Chat Sidebar（当前版本 **v0.2.3**，在 DeepSeek Harness `0.3.0-rc.4` 的 desktop profile / Windows 上实测）与 DSH 的集成边界、降级策略和升级检查清单。
+本文说明 Chat Sidebar（当前版本 **v0.2.4**，在 DeepSeek Harness `0.3.0-rc.4` 的 desktop profile / Windows 上实测）与 DSH 的集成边界、降级策略和升级检查清单。
 
 - 使用说明：[README.md](README.md)
 - 版本变更与真实界面验证记录：[CHANGELOG.md](CHANGELOG.md)
 
 ## 设计目标
 
-本插件的目标是**小依赖面、失败时退回原生**，而不是承诺“未来永不失效”。DSH 尚未承诺任意版本间的客户端内部结构不变；v0.2.3 延续 v0.2.0 的做法，只在窄接缝处与原生组件组合。
+本插件的目标是**小依赖面、失败时退回原生**，而不是承诺“未来永不失效”。DSH 尚未承诺任意版本间的客户端内部结构不变；v0.2.4 延续 v0.2.0 的做法，只在窄接缝处与原生组件组合。
 
 ## 依赖的扩展面
 
