@@ -28,6 +28,7 @@
 
 - 聊天区标题栏的放大镜按钮（位于「新建聊天」`+` 按钮左侧）是插件提供的统一搜索入口；点击后原位展开为搜索输入框，再次收起时恢复标题与 `+`。
 - 本地匹配标题、工作区名、会话 ID（支持空格分词，不区分大小写），覆盖聊天区、工作区和归档会话；同时调用 Harness 的内容搜索。结果按会话合并去重，标明「聊天 / 其他」与「已归档」。
+- 兼容 DeepSeek Harness 0.4 的流式内容搜索协议（请求对象 + 异步帧），同时保留旧版 Query/Promise 搜索协议的兼容路径。
 - 内容搜索不可用或失败时，仍显示本地匹配结果并提示。
 - 点击结果打开会话后收起搜索；归档会话不直接打开，而是提示。`Esc`、清除按钮以及“查询为空时点击外部”都会清空并收起；查询非空时点击外部保持展开。
 - 结果最多展示 40 条，还有更多时提示缩小关键词。
@@ -39,11 +40,11 @@
 GitHub Releases 中的 `dsh-chat-sidebar-<版本>.tgz` 是 DeepSeek Harness 插件页可以直接安装的发布包，已经包含全部运行文件，不需要克隆仓库或构建。
 
 1. 打开 [Releases](https://github.com/EvenLRs/dsh-chat-sidebar/releases) 页面，下载最新版本的 `dsh-chat-sidebar-<版本>.tgz`，或复制该资产的下载链接。
-   - 当前版本的直链：`https://github.com/EvenLRs/dsh-chat-sidebar/releases/download/v0.2.4/dsh-chat-sidebar-0.2.4.tgz`
+   - 当前版本的直链：`https://github.com/EvenLRs/dsh-chat-sidebar/releases/download/v0.2.5/dsh-chat-sidebar-0.2.5.tgz`
    - 通用格式：`https://github.com/EvenLRs/dsh-chat-sidebar/releases/download/v<版本>/dsh-chat-sidebar-<版本>.tgz`
 2. 在 DeepSeek Harness 左侧栏点击 **插件**，再点击右上角 **添加插件**。
 3. 在 **包名或地址** 中粘贴上面的 `.tgz` 下载链接，然后点击 **安装**。
-   - 也可以先把 `.tgz` 下载到本机，再填入文件的绝对路径，例如 `D:\Downloads\dsh-chat-sidebar-0.2.4.tgz`。DSH 根据 `.tgz` 后缀识别 tarball。
+   - 也可以先把 `.tgz` 下载到本机，再填入文件的绝对路径，例如 `D:\Downloads\dsh-chat-sidebar-0.2.5.tgz`。DSH 根据 `.tgz` 后缀识别 tarball。
    - 请使用 Release 中的 `.tgz` 发布包；`.zip` 不是插件页的安装格式，GitHub Releases 页面地址本身也不是 tarball，不能直接填入，请填具体 `.tgz` 资产的下载链接。
 4. 等待界面显示安装完成，然后点击 **立即启用**。如果直接关闭了对话框，请在 **插件 → 已安装插件** 中打开本插件的组合包开关。
 5. 启用后，左侧工作区上方会出现「聊天」区。启用了 HMR 的 profile 会立即重组并生效；如果界面提示需要重启，重启 DeepSeek Harness 即可。
@@ -54,7 +55,7 @@ GitHub Releases 中的 `dsh-chat-sidebar-<版本>.tgz` 是 DeepSeek Harness 插�
 
 开始前，请确认：
 
-- 使用的 DeepSeek Harness 带有「插件」管理页（本插件在 DeepSeek Harness `0.3.0-rc.4` 上实测）。
+- 使用的 DeepSeek Harness 带有「插件」管理页（v0.2.5 在 DeepSeek Harness `0.4.0-rc.1` 上实测；v0.2.4 曾在 `0.3.0-rc.4` 上实测）。
 - 电脑可以访问 GitHub，并且 `git` 与 `pnpm` 可在终端中运行。DSH 通过 Git 拉取仓库；npm「安装源」只影响注册表内的包，不能代替 GitHub 访问。
 
 1. 在 DeepSeek Harness 左侧栏点击 **插件**。
@@ -91,7 +92,7 @@ node scripts/pack-release.mjs
 
 ### 通过 GitHub Actions 发布
 
-[`.github/workflows/release.yml`](.github/workflows/release.yml) 会在推送与 `package.json#version` 一致的 `v*` 标签（例如 `v0.2.4`）时自动运行检查、测试和打包，然后创建或更新对应的 GitHub Release，并把 `.tgz` 与 `.sha256` 作为 Release 附件上传。之后就可以按上面的「从 GitHub Release 的发布包安装」直接安装。
+[`.github/workflows/release.yml`](.github/workflows/release.yml) 会在推送与 `package.json#version` 一致的 `v*` 标签（例如 `v0.2.5`）时自动运行检查、测试和打包，然后创建或更新对应的 GitHub Release，并把 `.tgz` 与 `.sha256` 作为 Release 附件上传。之后就可以按上面的「从 GitHub Release 的发布包安装」直接安装。
 
 在 GitHub 的 Actions 页面手动运行 `Package DSH plugin` 工作流，也会构建同样的发布包并上传为工作流 artifact；手动运行不会创建 Release。打包脚本与测试也可以通过下面的命令在本地执行：
 
@@ -119,7 +120,7 @@ dsh-chat-sidebar/
 - `CHANGELOG.md`：版本变更与真实界面验证记录。
 - `COMPATIBILITY.md`：依赖的扩展面、降级策略、已知边界与升级 DSH 后的真实 UI 检查清单。
 - `scripts/pack-release.mjs`：发布包打包脚本。
-- `tests/plugin.test.cjs`：无需依赖的契约与模型测试（16 项）。
+- `tests/plugin.test.cjs`：无需依赖的契约与模型测试（18 项）。
 - `tests/pack-release.test.cjs`：发布包内容、校验和与白名单校验的测试（2 项）。
 - `.github/workflows/release.yml`：标签发布与手动打包的 GitHub Actions 工作流。
 

@@ -627,6 +627,149 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Whether a host search call returned the streaming protocol introduced
+     * with the session-search index. Keep this shape check local: a newer host
+     * may add frames, but a returned AsyncIterable still means the request must
+     * be a SessionSearchStreamRequest rather than a plain query string.
+     *
+     * @param {any} value value returned by the host searchSessions prop.
+     * @returns {boolean}
+     */
+    function isHostSearchStream(value) {
+      return value !== null
+        && (typeof value === 'object' || typeof value === 'function')
+        && typeof value[Symbol.asyncIterator] === 'function'
+    }
+
+    function abortError() {
+      const error = new Error('session search aborted')
+      error.name = 'AbortError'
+      return error
+    }
+
+    /**
+     * Consume one SessionSearchFrame stream:
+     *   { type: 'matches', items: SessionSearchItem[] }
+     *   { type: 'done', hasMore: boolean, ... }
+     * Only the stable fields needed by this plugin are copied. Unknown future
+     * frames are ignored, and repeated batches never duplicate a session row.
+     *
+     * @param {AsyncIterable<any>} source host search frames.
+     * @param {AbortSignal | undefined} signal cancellation signal.
+     * @param {((partial: {items: Array<any>, hasMore: boolean}) => void) | undefined} onProgress partial-result callback.
+     * @returns {Promise<{items: Array<any>, hasMore: boolean}>} aggregated host hits.
+     */
+    async function consumeHostSearchStream(source, signal, onProgress) {
+      const items = []
+      const seen = new Set()
+      let hasMore = false
+      const progress = (changed) => {
+        if (!changed || typeof onProgress !== 'function') return
+        try { onProgress({ items: items.slice(), hasMore }) } catch { /* progress is best effort */ }
+      }
+      if (signal?.aborted) throw abortError()
+      for await (const frame of source) {
+        if (signal?.aborted) throw abortError()
+        if (frame === null || typeof frame !== 'object') continue
+        if (frame.type === 'matches' && Array.isArray(frame.items)) {
+          let changed = false
+          for (const item of frame.items) {
+            if (item === null || typeof item !== 'object' || typeof item.sessionId !== 'string') continue
+            if (seen.has(item.sessionId)) continue
+            seen.add(item.sessionId)
+            items.push({
+              sessionId: item.sessionId,
+              snippet: typeof item.snippet === 'string' ? item.snippet : '',
+            })
+            changed = true
+          }
+          progress(changed)
+        } else if (frame.type === 'done') {
+          hasMore = frame.hasMore === true
+          progress(true)
+        }
+      }
+      if (signal?.aborted) throw abortError()
+      return { items, hasMore }
+    }
+
+    async function settleHostSearch(result, signal, onProgress) {
+      let resolved = result
+      if (!isHostSearchStream(resolved)
+        && resolved !== null
+        && (typeof resolved === 'object' || typeof resolved === 'function')
+        && typeof resolved.then === 'function') {
+        resolved = await resolved
+      }
+      if (isHostSearchStream(resolved)) {
+        return consumeHostSearchStream(resolved, signal, onProgress)
+      }
+      if (resolved !== null
+        && typeof resolved === 'object'
+        && Array.isArray(resolved.items)) {
+        return {
+          items: resolved.items,
+          hasMore: resolved.hasMore === true,
+        }
+      }
+      throw new TypeError('[dsh-chat-sidebar] unsupported host session-search result')
+    }
+
+    /**
+     * Run full-text search against either host generation:
+     *   <= 0.3: searchSessions(query, signal) -> Promise<{items, hasMore}>
+     *   >= 0.4: searchSessions({query, archived}, signal) -> AsyncIterable<frames>
+     * The 0.4 browser passes useSearchRetryMs/useSearchRetryMaxMs hook props;
+     * preferStream uses that signal. A result of the wrong shape (for example
+     * the old string call returning an AsyncIterable) is retried with the
+     * streaming request, so a future shell that drops those hook props still
+     * reaches the right protocol when we are called first with a string.
+     *
+     * @param {Function} searchSessions host WorkspaceBrowser searchSessions prop.
+     * @param {string} query normalized non-empty query.
+     * @param {AbortSignal | undefined} signal cancellation signal.
+     * @param {{preferStream?: boolean, onProgress?: (partial: {items: Array<any>, hasMore: boolean}) => void}} [options]
+     * @returns {Promise<{items: Array<any>, hasMore: boolean}>}
+     */
+    async function runHostSearch(searchSessions, query, signal, options = {}) {
+      if (typeof searchSessions !== 'function') return { items: [], hasMore: false }
+      const preferStream = options?.preferStream === true
+      const onProgress = typeof options?.onProgress === 'function' ? options.onProgress : undefined
+      const streamRequest = { query, archived: 'include' }
+      if (preferStream) {
+        try {
+          return await settleHostSearch(searchSessions(streamRequest, signal), signal, onProgress)
+        } catch (error) {
+          if (signal?.aborted) throw error
+          try {
+            return await settleHostSearch(searchSessions(query, signal), signal, onProgress)
+          } catch (fallbackError) {
+            if (signal?.aborted) throw fallbackError
+            throw error
+          }
+        }
+      }
+      let legacyError
+      try {
+        const legacy = searchSessions(query, signal)
+        if (!isHostSearchStream(legacy)) {
+          return await settleHostSearch(legacy, signal, onProgress)
+        }
+        // A 0.4+ host hit through the legacy signature returns a stream. Do
+        // not iterate a request that was passed as a bare string; retry below.
+      } catch (error) {
+        if (signal?.aborted) throw error
+        legacyError = error
+      }
+      try {
+        return await settleHostSearch(searchSessions(streamRequest, signal), signal, onProgress)
+      } catch (error) {
+        if (signal?.aborted) throw error
+        throw legacyError ?? error
+      }
+    }
+
+    /**
      * Draw one inline icon from the product's own artwork grid. The regular
      * glyphs use 16-unit geometry, a one-unit stroke, and non-scaling strokes;
      * they are inlined so a sprite or icon-export rename cannot break the
@@ -963,6 +1106,7 @@ window.__ModuleLoader__.load({
       const searchRootRef = useRef(null)
       const [clockNow, setClockNow] = useState(() => Date.now())
       const searchSessions = props.searchSessions
+      const preferStreamSearch = props.preferStreamSearch === true
       const normalized = normalizeQuery(query)
 
       // Refresh compact relative times while the panel stays mounted.
@@ -1015,7 +1159,18 @@ window.__ModuleLoader__.load({
         setRemote({ query: normalized, status: 'loading', items: [], hasMore: false })
         const timer = setTimeout(() => {
           Promise.resolve()
-            .then(() => searchSessions(normalized, controller.signal))
+            .then(() => runHostSearch(searchSessions, normalized, controller.signal, {
+              preferStream: preferStreamSearch,
+              onProgress: (partial) => {
+                if (cancelled) return
+                setRemote({
+                  query: normalized,
+                  status: 'loading',
+                  items: partial.items,
+                  hasMore: partial.hasMore,
+                })
+              },
+            }))
             .then(result => {
               if (cancelled) return
               setRemote({
@@ -1036,7 +1191,7 @@ window.__ModuleLoader__.load({
           clearTimeout(timer)
           controller.abort()
         }
-      }, [normalized, searchSessions])
+      }, [normalized, searchSessions, preferStreamSearch])
 
       // Native behavior: click outside blurs the field; collapse only when
       // the query is empty. A non-empty search stays open for result picking.
@@ -1233,6 +1388,8 @@ window.__ModuleLoader__.load({
             workspaces: rawWorkspaces,
             t: translate,
             searchSessions: props.searchSessions,
+            preferStreamSearch: typeof props.useSearchRetryMs === 'function'
+              || typeof props.useSearchRetryMaxMs === 'function',
             searchResultLimit: props.searchResultLimit,
             useContextMenu: props.useContextMenu,
             useContextMenuOpener: props.useContextMenuOpener,
@@ -1388,6 +1545,9 @@ window.__ModuleLoader__.load({
         buildChatModel,
         searchLocalSessions,
         mergeGlobalSearch,
+        isHostSearchStream,
+        consumeHostSearchStream,
+        runHostSearch,
         iconElement,
         createEnhancedComponent,
         installNativeSidebar,

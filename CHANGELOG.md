@@ -2,7 +2,26 @@
 
 本文汇总 Chat Sidebar for DeepSeek Harness 的版本变更与真实界面验证记录。使用说明见 [README.md](README.md)，兼容性设计和升级检查清单见 [COMPATIBILITY.md](COMPATIBILITY.md)。
 
-版本号与 `package.json` 保持一致；日期为本地时间（Asia/Shanghai）。验证环境均为 DeepSeek Harness `0.3.0-rc.4` 的 desktop profile（Windows）。
+版本号与 `package.json` 保持一致；日期为本地时间（Asia/Shanghai）。v0.2.5 在 DeepSeek Harness `0.4.0-rc.1` 的 desktop profile（Windows）实测；v0.2.4 及更早版本在 `0.3.0-rc.4` 实测。
+
+## v0.2.5 — 2026-12-28
+
+### DeepSeek Harness 0.4 兼容性修复
+
+- **适配内容搜索的新协议**：DSH 0.4 将 `searchSessions(query, signal)` 改为 `searchSessions(request, signal)`，第二个返回值从 Promise 结果改为 `AsyncIterable` 的 `SessionSearchFrame` 流。插件现在发送 `{ query, archived: 'include' }`，累积并去重多批 `matches`，从 `done` 帧读取 `hasMore`，并在搜索期间显示已到达的结果。这是 v0.2.4 在 DSH 0.4.0-rc.1 上唯一实测到的功能破损：输入只存在于会话内容里的关键词（例如 `tarball`）时显示「没有匹配的会话」。
+- **保留旧版回退**：仍兼容 0.3 及更早宿主的 Query/Promise 协议；在 0.4 上即使没有首选协议标记，也会识别旧调用返回的异步迭代器并改用请求对象重试；流式路径优先调用失败时回退旧协议。
+- **兼容范围核对**：同一版 0.4.0-rc.1 中，`sidebar.workspaces` 和行/操作子插槽、`WorkspaceBrowser` 的 `useSessions`/`useWorkspaces`/打开/新建/菜单/渲染 props，以及会话分类字段仍匹配插件读取方式。未发现其他必须修改的客户端依赖面；`renameWorkspace` 等废弃字段本来就没有被插件直接依赖。
+- 新增流式宿主搜索、去重、`hasMore`、归档参数、旧 Promise 回落和协议重试的测试；`tests/plugin.test.cjs` 由 16 项增至 **18 项**，加上 2 项发布包测试全部通过。
+
+### 真实界面验证
+
+- 在 DeepSeek Harness `0.4.0-rc.1` 的 desktop profile 中刷新加载 v0.2.5：聊天区仍显示 4 个聊天会话，下方原生「工作区 / Test」仍显示其他模式会话，没有重复。
+- 打开聊天区搜索，输入内容关键词 `tarball`：结果同时包含「侧边栏聊天会话分区插件」（其他模式）、「修改轮询时间与保留期限」（其他模式、已归档）等 4 条宿主内容命中，证明流式内容搜索与归档结果已恢复。
+- 点击流式命中的结果后搜索面板收起，当前会话视图正常；本地标题/工作区匹配此前已单独验证。
+
+### 打包
+
+- `package.json` 版本升至 `0.2.5`，发布包使用同一修订版源文件重新生成并通过 2 项发布包校验。
 
 ## v0.2.4 — 2026-12-23
 

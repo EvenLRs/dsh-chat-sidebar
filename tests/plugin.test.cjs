@@ -194,8 +194,8 @@ function makeFixture() {
   return { sessions, workspaces }
 }
 
-test('package manifest is the 0.2.4 client bundle with the same host extension points', () => {
-  assert.equal(manifest.version, '0.2.4')
+test('package manifest is the 0.2.5 client bundle with the same host extension points', () => {
+  assert.equal(manifest.version, '0.2.5')
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(manifest.dsh.client.platform, 'web')
   assert.ok(manifest.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-workspace'))
@@ -451,6 +451,118 @@ test('global search merges host content hits once per session, ignores hidden ro
   assert.equal(archivedHit.items[0].mode, 'chat')
 })
 
+test('host search consumes the 0.4 frame stream, sends archived:include, dedupes hits and reports progress', async () => {
+  const { internals } = loadClient()
+  const calls = []
+  const progress = []
+  const signal = new AbortController().signal
+  async function* streamSearch(request, gotSignal) {
+    calls.push({ request, signal: gotSignal })
+    yield {
+      type: 'matches',
+      items: [
+        { sessionId: 'work-1', field: 'content', snippet: '  first needle hit  ', highlights: [] },
+        { snippet: 'missing session id is ignored' },
+      ],
+    }
+    // A second batch repeats work-1 and adds a chat session. Deduplication is
+    // per session, not per frame.
+    yield {
+      type: 'matches',
+      items: [
+        { sessionId: 'work-1', field: 'content', snippet: 'a later duplicate is ignored' },
+        { sessionId: 'unpinned-chat', field: 'title', snippet: 'second needle hit' },
+      ],
+    }
+    yield { type: 'done', hasMore: true, available: true, complete: true }
+    yield { type: 'future-optional-frame', value: 'ignored' }
+  }
+
+  const result = await internals.runHostSearch(streamSearch, 'needle', signal, {
+    preferStream: true,
+    onProgress: partial => progress.push(JSON.parse(JSON.stringify(partial))),
+  })
+  assert.equal(calls.length, 1)
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].request)), { query: 'needle', archived: 'include' })
+  assert.equal(calls[0].signal, signal)
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+    items: [
+      { sessionId: 'work-1', snippet: '  first needle hit  ' },
+      { sessionId: 'unpinned-chat', snippet: 'second needle hit' },
+    ],
+    hasMore: true,
+  })
+  assert.ok(progress.length >= 3, 'each matches batch and the final frame publish partial state')
+  assert.deepEqual(progress.at(-1), JSON.parse(JSON.stringify(result)))
+
+  // The stream adapter feeds the existing merge/render shape unchanged.
+  const { sessions, workspaces } = makeFixture()
+  const merged = internals.mergeGlobalSearch(
+    internals.searchLocalSessions(sessions, workspaces, 'needle', 10),
+    result, sessions, workspaces, 10,
+  )
+  assert.deepEqual([...merged.items].map(item => item.id), ['work-1', 'unpinned-chat'])
+  assert.equal(merged.items[0].snippet, 'first needle hit')
+  assert.equal(merged.items[1].mode, 'chat')
+  assert.equal(merged.items[0].mode, 'other')
+})
+
+test('host search remains compatible with old Promise hosts and retries the correct protocol', async () => {
+  const { internals } = loadClient()
+
+  // <= 0.3: a Promise result from the query-string call.
+  const legacyCalls = []
+  async function legacySearch(query, signal) {
+    legacyCalls.push({ query, signal })
+    return { items: [{ sessionId: 'chat-1', snippet: 'legacy hit' }], hasMore: false }
+  }
+  const legacy = await internals.runHostSearch(legacySearch, 'old', undefined, {})
+  assert.deepEqual(JSON.parse(JSON.stringify(legacy)), {
+    items: [{ sessionId: 'chat-1', snippet: 'legacy hit' }],
+    hasMore: false,
+  })
+  assert.deepEqual(legacyCalls.map(call => call.query), ['old'])
+
+  // A host called with the request object may still return the older Promise
+  // result shape; that shape is accepted without iterating it.
+  async function promiseShapeSearch() {
+    return { items: [{ sessionId: 'chat-1', snippet: 'promise hit' }], hasMore: true }
+  }
+  const hybrid = await internals.runHostSearch(promiseShapeSearch, 'new', undefined, { preferStream: true })
+  assert.deepEqual(JSON.parse(JSON.stringify(hybrid)), {
+    items: [{ sessionId: 'chat-1', snippet: 'promise hit' }],
+    hasMore: true,
+  })
+
+  // A 0.4+ host whose marker props are absent: the first legacy-signature
+  // call returns an AsyncIterable, so it must be retried with the request
+  // object instead of iterating a request that was passed as a string.
+  const seen = []
+  async function* streamRequestSearch(request) {
+    seen.push(typeof request)
+    yield { type: 'matches', items: [{ sessionId: 'chat-2', snippet: 'new hit' }] }
+    yield { type: 'done', hasMore: false, available: true, complete: true }
+  }
+  const newHost = await internals.runHostSearch(streamRequestSearch, 'future', undefined, {})
+  assert.deepEqual(seen, ['object'])
+  assert.deepEqual(JSON.parse(JSON.stringify(newHost)), {
+    items: [{ sessionId: 'chat-2', snippet: 'new hit' }],
+    hasMore: false,
+  })
+
+  // A host selected by marker preference but exposing only the older shape
+  // falls back once instead of leaving the user with an empty result set.
+  function oldOnly(query) {
+    if (typeof query !== 'string') return Promise.reject(new TypeError('query must be a string'))
+    return Promise.resolve({ items: [{ sessionId: 'work-2', snippet: 'fallback hit' }], hasMore: false })
+  }
+  const fallback = await internals.runHostSearch(oldOnly, 'legacy', undefined, { preferStream: true })
+  assert.deepEqual(JSON.parse(JSON.stringify(fallback)), {
+    items: [{ sessionId: 'work-2', snippet: 'fallback hit' }],
+    hasMore: false,
+  })
+})
+
 test('createEnhancedComponent keeps native props/advanced actions and only shadows useSessions with the filtered view', () => {
   const { internals, React } = loadClient()
   const { sessions, workspaces } = makeFixture()
@@ -485,12 +597,27 @@ test('createEnhancedComponent keeps native props/advanced actions and only shado
   assert.equal(nativeEl.props.searchSessions, rawProps.searchSessions)
   assert.equal(nativeEl.props.nativeExtra, 'untouched')
   assert.notEqual(nativeEl.props.useSessions, rawProps.useSessions)
+  assert.equal(chatEl.props.preferStreamSearch, false)
 
   const filtered = nativeEl.props.useSessions(state => state)
   assert.deepEqual([...filtered.ids], ['work-1', 'work-2', 'side-1', 'blank-work'])
   assert.equal(nativeEl.props.useSessions(state => state), filtered)
   assert.equal(nativeEl.props.useSessions(state => state.ids.length), 4)
   assert.equal(rawProps.useSessions(state => state.ids.length), 12)
+
+  // 0.4+ adds retry hooks. Their presence selects the streaming host protocol
+  // for our own search, while the native component still receives the exact
+  // original props and search function.
+  const streamProps = {
+    ...rawProps,
+    useSearchRetryMs: selector => selector(2000),
+    useSearchRetryMaxMs: selector => selector(30000),
+  }
+  const streamTree = Enhanced(streamProps)
+  assert.equal(streamTree.children[0].props.preferStreamSearch, true)
+  assert.equal(streamTree.children[1].props.useSearchRetryMs, streamProps.useSearchRetryMs)
+  assert.equal(streamTree.children[1].props.useSearchRetryMaxMs, streamProps.useSearchRetryMaxMs)
+  assert.equal(streamTree.children[1].props.searchSessions, streamProps.searchSessions)
 
   // The added section renders above native content (first Fragment child).
   const nodes = hostNodes(chatEl, React)

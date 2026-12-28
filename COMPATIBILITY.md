@@ -1,13 +1,13 @@
 # 兼容性说明
 
-本文说明 Chat Sidebar（当前版本 **v0.2.4**，在 DeepSeek Harness `0.3.0-rc.4` 的 desktop profile / Windows 上实测）与 DSH 的集成边界、降级策略和升级检查清单。
+本文说明 Chat Sidebar（当前版本 **v0.2.5**，在 DeepSeek Harness `0.4.0-rc.1` 的 desktop profile / Windows 上实测；v0.2.4 曾在 `0.3.0-rc.4` 上实测）与 DSH 的集成边界、降级策略和升级检查清单。
 
 - 使用说明：[README.md](README.md)
 - 版本变更与真实界面验证记录：[CHANGELOG.md](CHANGELOG.md)
 
 ## 设计目标
 
-本插件的目标是**小依赖面、失败时退回原生**，而不是承诺“未来永不失效”。DSH 尚未承诺任意版本间的客户端内部结构不变；v0.2.4 延续 v0.2.0 的做法，只在窄接缝处与原生组件组合。
+本插件的目标是**小依赖面、失败时退回原生**，而不是承诺“未来永不失效”。DSH 尚未承诺任意版本间的客户端内部结构不变；v0.2.5 延续 v0.2.0 的做法，只在窄接缝处与原生组件组合。
 
 ## 依赖的扩展面
 
@@ -21,6 +21,12 @@
 | 原生子插槽 `contextMenu.button`（factory）、`sidebar.workspaces.session.row.action`、`sidebar.session.row.trailing` | 恢复原生会话行操作区与菜单按钮 | 插槽不存在时不渲染该项，不阻断打开会话 |
 | 原生工作区标题栏的 `data-sidebar-workspace-header` 属性及首个子 `div` 内的 `button[aria-expanded]` | 仅用 CSS 隐藏折叠态搜索按钮；搜索槽与输入框继续由原生渲染 | 如果结构变化，规则只是不匹配：原生搜索按钮重新显示，搜索功能不会受损 |
 | `ctx.locale.register`、`ctx.get('uiWorkspace')` | 文案、点击回退 | 缺失时用内置词典或原生 props 的回调 |
+
+### 宿主内容搜索协议（DSH 0.4 起）
+
+- 0.3 及更早版本：`searchSessions(query: string, signal)` 返回 Promise `{ items, hasMore }`。
+- 0.4 起：`searchSessions(request, signal)` 返回 `AsyncIterable<SessionSearchFrame>`；请求包含 `query`、`archived: 'include' | 'exclude' | 'only'` 等字段，帧为 `matches`（一批 `SessionSearchItem`）和 `done`（含 `hasMore`、`available`、`complete`）。
+- v0.2.5 不导入这些类型的运行时模块，而是按结构适配两种协议。优先流式由 0.4 传入的 `useSearchRetryMs` / `useSearchRetryMaxMs` hook props 判断；无该标记时，旧协议调用若直接返回异步迭代器也会自动改用请求对象重试。结果显示前会按 `sessionId` 合并去重，并继续通过原生 props 把 `searchSessions` 原样传给原生工作区浏览器。
 
 ## 包装范围
 
@@ -49,6 +55,6 @@
 1. 打开应用：侧边栏上方能看到「聊天」，下方仍是原生「工作区」；应用启动无白屏，浏览器控制台无非本插件的错误。
 2. 聊天区里能新建聊天（预设显示聊天模式）并点击打开；工作区里的非聊天会话正常。聊天标题只有文字，没有图标。
 3. 原生工作区「视图选项」、工作区 `+`、行悬停菜单（重命名/置顶/归档/Fork 等）能打开；折叠态只应看到「视图选项」和「添加工作区」两个标题栏图标。
-4. 聊天区标题栏「新建聊天」左侧的放大镜按钮能原位展开为搜索框并自动聚焦；输入能同时搜到两种模式；点击结果会打开会话并收起，`Esc`、清除按钮及空查询时点击外部也能收起。
+4. 聊天区标题栏「新建聊天」左侧的放大镜按钮能原位展开为搜索框并自动聚焦；输入标题/工作区关键词能同时搜到两种模式；输入只出现在会话内容里的独特关键词能返回内容命中与「已归档」标记；点击结果会打开会话并收起，`Esc`、清除按钮及空查询时点击外部也能收起。
 5. 禁用插件，原生侧边栏完整恢复；启用后功能回来，会话数据不变。
 6. 如果聊天区没出现：先在插件管理确认插件仍启用；在开发者工具中搜索 `[dsh-chat-sidebar]` 警告。最常见原因是新版本改了 `sidebar.workspaces` 的条目形状或 `WorkspaceBrowser` 的 props；对照本版本 DSH 的客户端 slot 注册代码更新 `client.js` 顶部的 slot 名/字段和读取辅助函数，再运行测试与检查清单。不要通过修改 DSH 安装目录中的文件来修复。
