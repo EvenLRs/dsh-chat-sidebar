@@ -2,7 +2,27 @@
 
 本文汇总 Chat Sidebar for DeepSeek Harness 的版本变更与真实界面验证记录。使用说明见 [README.md](README.md)，兼容性设计和升级检查清单见 [COMPATIBILITY.md](COMPATIBILITY.md)。
 
-版本号与 `package.json` 保持一致；日期为本地时间（Asia/Shanghai）。v0.2.5 在 DeepSeek Harness `0.4.0-rc.1` 的 desktop profile（Windows）实测；v0.2.4 及更早版本在 `0.3.0-rc.4` 实测。
+版本号与 `package.json` 保持一致；日期为本地时间（Asia/Shanghai）。v0.2.6 在 DeepSeek Harness `0.4.0-rc.1` 的 desktop profile（Windows）实测；v0.2.4 及更早版本在 `0.3.0-rc.4` 实测。
+
+## v0.2.6 — 2026-12-29
+
+### 新增：折叠聊天区
+
+- 「聊天」标题改为带官方折叠箭头的可访问切换按钮（`aria-expanded`、`aria-controls`），可收起聊天区会话列表，再次点击恢复；折叠只隐藏聊天区内容，不隐藏原生工作区，也不改变会话数据。
+- 折叠偏好保存在本机 `localStorage` 的 `dsh-chat-sidebar:chat-collapsed` 键中，刷新或重新打开后保持；不可用时降级为仅当前页面生效，不抛出错误。`localStorage` 通过安全访问函数读取。
+- 折叠时点击搜索或新建聊天会自动展开并继续原操作；关闭搜索后保持展开。运行中/当前会话的原有状态、原生工作区标题栏与搜索行为不受影响。
+- 新增折叠/展开、正文隐藏、预览与持久化、存储不可用、搜索和新建自动展开的回归测试；`tests/plugin.test.cjs` 由 18 项增至 **20 项**。
+
+### 真实界面验证
+
+- 在 DeepSeek Harness `0.4.0-rc.1` desktop profile 中点击 `收起聊天会话`：无障碍树显示按钮 `expanded=false` 且 `聊天模式会话` Tree 消失，原生工作区的会话仍保留。
+- 再次点击展开后 Tree 与会话行恢复；收起后按 F5 重新加载，仍保持收起（按钮 `expanded=false`）；展开后再次按 F5，保持展开。
+- 收起状态下打开聊天区搜索会自动恢复展开；点击搜索面板的清除按钮关闭搜索后，聊天区保持展开并重新显示会话列表。
+- `node --check client.js`、`node --check index.js` 与插件/发布包测试全部通过（20 项插件测试 + 2 项发布包测试）。
+
+### 文档与打包
+
+- `README.md` 与 `COMPATIBILITY.md` 补充折叠行为、存储键、降级方式、检查清单与 v0.2.6 说明；`package.json` 版本升至 `0.2.6`，用同一修订版源文件重新生成发布包及 SHA-256。
 
 ## v0.2.5 — 2026-12-28
 

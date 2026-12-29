@@ -54,6 +54,7 @@ function loadClient(globals = {}, options = {}) {
       load(definition) { loaded = definition },
     },
   }
+  if (options.storage !== undefined) window.localStorage = options.storage
   const context = vm.createContext({ window, console, ...globals })
   vm.runInContext(clientSource, context, { filename: 'client.js' })
   assert.ok(loaded, 'client bundle registered itself')
@@ -113,6 +114,15 @@ function hostNodes(element, React) {
 
 function iconElement({ React, internals }, name, size = 16) {
   return internals.iconElement(React.createElement, name, size)
+}
+
+function memoryStorage(initial = {}) {
+  const values = new Map(Object.entries(initial))
+  return {
+    getItem(key) { return values.has(key) ? values.get(key) : null },
+    setItem(key, value) { values.set(key, String(value)) },
+    removeItem(key) { values.delete(key) },
+  }
 }
 
 function makeFixture() {
@@ -194,8 +204,8 @@ function makeFixture() {
   return { sessions, workspaces }
 }
 
-test('package manifest is the 0.2.5 client bundle with the same host extension points', () => {
-  assert.equal(manifest.version, '0.2.5')
+test('package manifest is the 0.2.6 client bundle with the same host extension points', () => {
+  assert.equal(manifest.version, '0.2.6')
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(manifest.dsh.client.platform, 'web')
   assert.ok(manifest.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-workspace'))
@@ -235,7 +245,7 @@ test('package manifest is the 0.2.5 client bundle with the same host extension p
 
 test('icons use official product artwork geometry, carry an explicit size, and cannot be collapsed by shell svg rules', () => {
   const loaded = loadClient()
-  for (const name of ['plus', 'search', 'close', 'pin']) {
+  for (const name of ['plus', 'search', 'close', 'pin', 'chevron']) {
     const element = iconElement(loaded, name, 16)
     assert.equal(element.type, 'svg')
     assert.equal(element.props.style['--dcs-icon-size'], '16px')
@@ -273,6 +283,15 @@ test('icons use official product artwork geometry, carry an explicit size, and c
   assert.equal(close.props.viewBox, '1 1 14 14')
   assert.deepEqual(close.children.map(child => child.props.d), ['M3.5 3.5L12.5 12.5', 'M12.5 3.5L3.5 12.5'])
   assert.equal(close.children[0].props.vectorEffect, 'non-scaling-stroke')
+  const chevron = iconElement(loaded, 'chevron', 14)
+  assert.equal(chevron.props.viewBox, '1 1 14 14')
+  assert.equal(chevron.props.width, 14)
+  assert.equal(chevron.props.strokeWidth, 1)
+  assert.equal(chevron.children.length, 1)
+  assert.equal(chevron.children[0].props.d, 'M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6')
+  assert.equal(chevron.children[0].props.stroke, 'currentColor')
+  assert.equal(chevron.children[0].props.strokeWidth, 1)
+  assert.equal(chevron.children[0].props.vectorEffect, 'non-scaling-stroke')
   assert.equal(loaded.internals.CSS.includes('[data-sidebar-workspace-header]>div:first-of-type button[aria-expanded]{display:none!important}'), true)
 })
 
@@ -713,8 +732,9 @@ test('header search button expands in place, filters through local search, opens
   const title = nodes.find(node => node.props.className?.split(' ').includes('dcs-header-title'))
   assert.match(title.props.className, /\bdcs-header-title-hidden\b/)
   assert.equal(title.children.length, 1)
-  assert.equal(title.children[0].props.className, 'dcs-header-label')
-  assert.equal(textOf(title), '聊天')
+  assert.equal(title.children[0].props.className, 'dcs-header-toggle')
+  assert.equal(title.children[0].children[0].props.className, 'dcs-header-label')
+  assert.equal(textOf(title.children[0].children[0]), '聊天')
   const actions = nodes.find(node => node.props.className?.split(' ').includes('dcs-header-actions'))
   assert.match(actions.props.className, /\bdcs-header-actions-hidden\b/)
   const shell = nodes.find(node => node.props['data-dsh-chat-search'] !== undefined)
@@ -766,6 +786,173 @@ test('header search button expands in place, filters through local search, opens
   assert.equal(findButton(nodes, 'data-dsh-global-search-trigger').props['aria-expanded'], false)
   assert.equal(findInput(nodes).props.value, '')
   assert.equal(findInput(nodes).props.tabIndex, -1)
+})
+
+test('chat section collapses and expands independently, hides its body, and remembers the preference', () => {
+  const storage = memoryStorage()
+  const loaded = loadClient({}, { stateful: true, storage })
+  const { internals, render } = loaded
+  const { sessions, workspaces } = makeFixture()
+  function NativeBrowser() { return null }
+  const rawProps = {
+    wide: true,
+    useSessions: selector => selector(sessions),
+    useWorkspaces: selector => selector(workspaces),
+    startSession() {},
+    open() {},
+    searchSessions: async () => ({ items: [], hasMore: false }),
+    searchResultLimit: 10,
+  }
+  const Enhanced = internals.createEnhancedComponent(
+    NativeBrowser, {}, internals.fallbackTranslator('zh-CN'),
+  )
+  const findButton = (nodes, attribute) => nodes.find(node => (
+    node.type === 'button' && node.props[attribute] !== undefined
+  ))
+  const sectionOf = nodes => nodes.find(node => node.props['data-dsh-chat-section'] !== undefined)
+  const bodyOf = nodes => nodes.find(node => node.props.id === 'dsh-chat-section-body')
+
+  let nodes = render(Enhanced(rawProps))
+  let section = sectionOf(nodes)
+  let toggle = findButton(nodes, 'data-dsh-chat-collapse-toggle')
+  assert.ok(toggle, 'the chat heading exposes a disclosure button')
+  assert.equal(toggle.props['aria-expanded'], true)
+  assert.equal(toggle.props['aria-label'], '收起聊天会话')
+  assert.equal(toggle.props.title, '收起聊天会话')
+  assert.equal(toggle.props['aria-controls'], 'dsh-chat-section-body')
+  assert.equal(section.props['data-dsh-chat-collapsed'], undefined)
+  assert.equal(bodyOf(nodes).props.hidden, false)
+  assert.equal(nodes.some(node => node.props['data-dsh-chat-list'] !== undefined), true)
+  assert.equal(storage.getItem(internals.COLLAPSED_STORAGE_KEY), null)
+  assert.equal(textOf(toggle.children[0]), '聊天')
+  const arrow = toggle.children[1]
+  assert.equal(arrow.props.className, 'dcs-collapse-chevron')
+  assert.equal(arrow.props['aria-hidden'], 'true')
+  assert.equal(arrow.children[0].props.viewBox, '1 1 14 14')
+
+  toggle.props.onClick()
+  nodes = render(Enhanced(rawProps))
+  section = sectionOf(nodes)
+  toggle = findButton(nodes, 'data-dsh-chat-collapse-toggle')
+  assert.equal(section.props['data-dsh-chat-collapsed'], 'true')
+  assert.equal(toggle.props['aria-expanded'], false)
+  assert.equal(toggle.props['aria-label'], '展开聊天会话')
+  assert.equal(toggle.props.title, '展开聊天会话')
+  assert.equal(bodyOf(nodes).props.hidden, true)
+  assert.equal(bodyOf(nodes).children.length, 0)
+  assert.equal(nodes.some(node => node.props['data-dsh-chat-list'] !== undefined), false)
+  assert.equal(nodes.some(node => node.props['data-session-mode'] === 'chat'), false)
+  assert.equal(storage.getItem(internals.COLLAPSED_STORAGE_KEY), '1')
+
+  // A fresh mount (for example after reloading the web view) restores the
+  // collapsed state from the optional browser storage.
+  const second = loadClient({}, { stateful: true, storage })
+  const EnhancedAgain = second.internals.createEnhancedComponent(
+    NativeBrowser, {}, second.internals.fallbackTranslator('zh-CN'),
+  )
+  nodes = second.render(EnhancedAgain(rawProps))
+  section = sectionOf(nodes)
+  toggle = findButton(nodes, 'data-dsh-chat-collapse-toggle')
+  assert.equal(section.props['data-dsh-chat-collapsed'], 'true')
+  assert.equal(toggle.props['aria-expanded'], false)
+  assert.equal(bodyOf(nodes).props.hidden, true)
+  assert.equal(nodes.some(node => node.props['data-dsh-chat-list'] !== undefined), false)
+
+  toggle.props.onClick()
+  nodes = second.render(EnhancedAgain(rawProps))
+  section = sectionOf(nodes)
+  toggle = findButton(nodes, 'data-dsh-chat-collapse-toggle')
+  assert.equal(section.props['data-dsh-chat-collapsed'], undefined)
+  assert.equal(toggle.props['aria-expanded'], true)
+  assert.equal(toggle.props['aria-label'], '收起聊天会话')
+  assert.equal(bodyOf(nodes).props.hidden, false)
+  assert.equal(nodes.some(node => node.props['data-dsh-chat-list'] !== undefined), true)
+  assert.equal(storage.getItem(internals.COLLAPSED_STORAGE_KEY), null)
+})
+
+test('search and new chat expand a collapsed chat section and unavailable storage is non-fatal', () => {
+  const storage = memoryStorage()
+  const loaded = loadClient({}, { stateful: true, storage })
+  const { internals, render } = loaded
+  const { sessions, workspaces } = makeFixture()
+  const calls = { start: [] }
+  function NativeBrowser() { return null }
+  const rawProps = {
+    wide: true,
+    useSessions: selector => selector(sessions),
+    useWorkspaces: selector => selector(workspaces),
+    startSession: (...args) => calls.start.push(args),
+    open() {},
+    searchSessions: async () => ({ items: [], hasMore: false }),
+    searchResultLimit: 10,
+  }
+  const Enhanced = internals.createEnhancedComponent(
+    NativeBrowser, {}, internals.fallbackTranslator('zh-CN'),
+  )
+  const findButton = (nodes, attribute) => nodes.find(node => (
+    node.type === 'button' && node.props[attribute] !== undefined
+  ))
+  const sectionOf = nodes => nodes.find(node => node.props['data-dsh-chat-section'] !== undefined)
+  const bodyOf = nodes => nodes.find(node => node.props.id === 'dsh-chat-section-body')
+
+  let nodes = render(Enhanced(rawProps))
+  findButton(nodes, 'data-dsh-chat-collapse-toggle').props.onClick()
+  nodes = render(Enhanced(rawProps))
+  assert.equal(sectionOf(nodes).props['data-dsh-chat-collapsed'], 'true')
+  assert.equal(storage.getItem(internals.COLLAPSED_STORAGE_KEY), '1')
+
+  // Opening the magnifier from the collapsed state reveals the section and
+  // clears the remembered collapsed preference.
+  findButton(nodes, 'data-dsh-global-search-trigger').props.onClick()
+  nodes = render(Enhanced(rawProps))
+  assert.equal(sectionOf(nodes).props['data-dsh-chat-collapsed'], undefined)
+  assert.equal(bodyOf(nodes).props.hidden, false)
+  assert.equal(findButton(nodes, 'data-dsh-global-search-trigger').props['aria-expanded'], true)
+  assert.equal(nodes.some(node => node.props['data-dsh-global-search'] !== undefined), true)
+  assert.equal(storage.getItem(internals.COLLAPSED_STORAGE_KEY), null)
+
+  findButton(nodes, 'data-dsh-search-clear').props.onClick({ stopPropagation() {} })
+  nodes = render(Enhanced(rawProps))
+  assert.equal(findButton(nodes, 'data-dsh-global-search-trigger').props['aria-expanded'], false)
+  findButton(nodes, 'data-dsh-chat-collapse-toggle').props.onClick()
+  nodes = render(Enhanced(rawProps))
+  assert.equal(sectionOf(nodes).props['data-dsh-chat-collapsed'], 'true')
+
+  // Starting a new chat while collapsed shows the new draft's section.
+  findButton(nodes, 'data-dsh-new-chat').props.onClick()
+  nodes = render(Enhanced(rawProps))
+  assert.equal(sectionOf(nodes).props['data-dsh-chat-collapsed'], undefined)
+  assert.equal(bodyOf(nodes).props.hidden, false)
+  assert.equal(calls.start.length, 1)
+  assert.equal(calls.start[0][0], undefined)
+  assert.equal(calls.start[0][1].agentPreset, 'chat')
+  assert.equal(nodes.some(node => node.props['data-dsh-chat-list'] !== undefined), true)
+  assert.equal(storage.getItem(internals.COLLAPSED_STORAGE_KEY), null)
+
+  // Browsers with a blocked storage area still get an in-memory collapse.
+  const blocked = {
+    getItem() { throw new Error('storage disabled') },
+    setItem() { throw new Error('storage disabled') },
+    removeItem() { throw new Error('storage disabled') },
+  }
+  const fallback = loadClient({}, { stateful: true, storage: blocked })
+  const EnhancedFallback = fallback.internals.createEnhancedComponent(
+    NativeBrowser, {}, fallback.internals.fallbackTranslator('en-US'),
+  )
+  let fallbackNodes = fallback.render(EnhancedFallback(rawProps))
+  assert.equal(sectionOf(fallbackNodes).props['data-dsh-chat-collapsed'], undefined)
+  let fallbackToggle = findButton(fallbackNodes, 'data-dsh-chat-collapse-toggle')
+  assert.equal(fallbackToggle.props['aria-label'], 'Collapse chat sessions')
+  assert.doesNotThrow(() => fallbackToggle.props.onClick())
+  fallbackNodes = fallback.render(EnhancedFallback(rawProps))
+  assert.equal(sectionOf(fallbackNodes).props['data-dsh-chat-collapsed'], 'true')
+  fallbackToggle = findButton(fallbackNodes, 'data-dsh-chat-collapse-toggle')
+  assert.equal(fallbackToggle.props['aria-label'], 'Expand chat sessions')
+  assert.equal(bodyOf(fallbackNodes).props.hidden, true)
+  assert.doesNotThrow(() => fallbackToggle.props.onClick())
+  fallbackNodes = fallback.render(EnhancedFallback(rawProps))
+  assert.equal(sectionOf(fallbackNodes).props['data-dsh-chat-collapsed'], undefined)
+  assert.equal(bodyOf(fallbackNodes).props.hidden, false)
 })
 
 test('install follows the live winner, restores replaced entries, adopts a hot-reloaded wrapper, and tolerates unwritable entries', () => {
@@ -977,6 +1164,11 @@ test('chat header and rows use native workspace typography, indentation and comp
   assert.match(css, /\.dcs-row-slot\{[^}]*width:16px;height:20px/)
   assert.match(css, /\.dcs-row-title\{[^}]*margin:0 12px 0 var\(--dsh-sidebar-label-gap,6px\)/)
   assert.match(css, /\.dcs-row-time\{[^}]*font-size:10px;font-weight:400;line-height:16px/)
+  assert.match(css, /\.dcs-header-toggle\{display:inline-flex;align-items:center;gap:1px;height:24px/)
+  assert.match(css, /\.dcs-collapse-chevron\{[^}]*transition:transform 150ms/)
+  assert.match(css, /\.dcs-panel\[data-dsh-chat-collapsed="true"\] \.dcs-collapse-chevron\{transform:rotate\(-90deg\)\}/)
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{\.dcs-collapse-chevron\{transition:none\}\}/)
+  assert.match(css, /\.dcs-chat-body\[hidden\]\{display:none!important\}/)
 
   const now = Date.UTC(2026, 11, 22, 10)
   const bucket = (offset) => ({ ...internals.relativeTimeBucket(now - offset, now) })

@@ -10,6 +10,8 @@
  *      rows removed, so the native list, counts and search contain only the
  *      workspace / other-mode sessions;
  *   3. adds its own global search entry over the unfiltered snapshots.
+ *   4. lets the user collapse and re-expand the chat section independently
+ *      of the native workspace area.
  *
  * The integration deliberately uses a single, narrow seam: the live winning
  * entry of `sidebar.workspaces` is wrapped through the slot registry's public
@@ -41,12 +43,15 @@ window.__ModuleLoader__.load({
     const SEARCH_DEBOUNCE_MS = 250
     const SEARCH_RESULT_LIMIT = 40
     const MAX_QUERY_LENGTH = 500
+    const COLLAPSED_STORAGE_KEY = 'dsh-chat-sidebar:chat-collapsed'
     const ENHANCED_MARK = '__dshChatSidebarEnhanced'
     const ORIGINAL_MARK = '__dshChatSidebarOriginal'
 
     const ZH = {
       chat: '聊天',
       chatAria: '聊天模式会话',
+      collapseChat: '收起聊天会话',
+      expandChat: '展开聊天会话',
       newChat: '新建聊天',
       noChats: '还没有聊天会话',
       loading: '正在加载会话…',
@@ -80,6 +85,8 @@ window.__ModuleLoader__.load({
     const EN = {
       chat: 'Chats',
       chatAria: 'Chat mode sessions',
+      collapseChat: 'Collapse chat sessions',
+      expandChat: 'Expand chat sessions',
       newChat: 'New chat',
       noChats: 'No chat sessions yet',
       loading: 'Loading sessions…',
@@ -120,6 +127,13 @@ window.__ModuleLoader__.load({
       '.dcs-header.dcs-search-motion{transition:margin-right 180ms var(--ds-ease-in-out,ease-in-out),padding-left 180ms var(--ds-ease-in-out,ease-in-out),padding-right 180ms var(--ds-ease-in-out,ease-in-out),gap 180ms var(--ds-ease-in-out,ease-in-out)}',
       '.dcs-header-title{position:relative;left:-1px;flex:none;min-width:0;max-width:45%;overflow:hidden;white-space:nowrap;line-height:20px;opacity:1;visibility:visible;transform:translateX(0);transition:max-width 180ms var(--ds-ease-in-out,ease-in-out),margin-right 180ms var(--ds-ease-in-out,ease-in-out),opacity 120ms var(--ds-ease-in-out,ease-in-out),transform 180ms var(--ds-ease-in-out,ease-in-out),visibility 0s linear}',
       '.dcs-header-title.dcs-header-title-hidden{max-width:0;margin-right:-4px;opacity:0;transform:translateX(-4px);visibility:hidden;transition-delay:0s,0s,0s,0s,180ms}',
+      '.dcs-header-toggle{display:inline-flex;align-items:center;gap:1px;height:24px;margin:0;padding:0 3px 0 0;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:inherit;font:inherit;line-height:20px;white-space:nowrap;cursor:pointer}',
+      '.dcs-header-toggle:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14));color:var(--dsw-alias-label-primary,inherit)}',
+      '.dcs-header-toggle:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#5b8def);outline-offset:-2px}',
+      '.dcs-collapse-chevron{display:inline-flex;flex:none;align-items:center;justify-content:center;width:14px;height:14px;color:var(--dsw-alias-label-caption,var(--dsw-alias-label-tertiary,#8a8a8a));transition:transform 150ms var(--ds-ease-in-out,ease-in-out)}',
+      '.dcs-header-toggle:hover .dcs-collapse-chevron{color:inherit}',
+      '.dcs-panel[data-dsh-chat-collapsed="true"] .dcs-collapse-chevron{transform:rotate(-90deg)}',
+      '@media(prefers-reduced-motion:reduce){.dcs-collapse-chevron{transition:none}}',
       '.dcs-header-actions{display:flex;flex:none;align-items:center;gap:4px;max-width:28px;opacity:1;overflow:hidden;visibility:visible;transform:translateX(0);transition:max-width 180ms var(--ds-ease-in-out,ease-in-out),opacity 120ms var(--ds-ease-in-out,ease-in-out),transform 180ms var(--ds-ease-in-out,ease-in-out),visibility 0s linear}',
       '.dcs-header-actions.dcs-header-actions-hidden{max-width:0;opacity:0;transform:translateX(4px);visibility:hidden;pointer-events:none;transition-delay:0s,0s,0s,180ms}',
       '.dcs-header.dcs-search-open{gap:0;margin-right:0;padding-left:calc(var(--dsh-sidebar-paint-inset,3px) + 1px);padding-right:calc(var(--dsh-sidebar-paint-inset,3px) + 1px)}',
@@ -136,6 +150,7 @@ window.__ModuleLoader__.load({
       '.dcs-search-button:focus-visible,.dcs-search-clear:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#5b8def));outline-offset:-2px}',
       '.dcs-search-clear{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-secondary,#6f6f6f);cursor:pointer;transition:background-color .12s ease}',
       '.dcs-search-clear:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.14))}',
+      '.dcs-chat-body[hidden]{display:none!important}',
       '.dcs-chat-list{display:flex;flex-direction:column;gap:1px;min-width:0;max-height:min(34vh,320px);overflow-y:auto;overflow-x:hidden;padding-bottom:2px;scrollbar-gutter:stable}',
       '.dcs-row{display:flex;align-items:center;gap:0;width:100%;height:32px;min-width:0;box-sizing:border-box;padding:0 8px;padding-inline-start:calc(var(--dsh-sidebar-row-padding,12px) - var(--dsh-sidebar-paint-inset,3px) + var(--dsh-workspace-indent,0px));border:0;border-inline:var(--dsh-sidebar-paint-inset,3px) solid transparent;border-radius:var(--dsw-radius-md,8px);background-color:transparent;background-clip:padding-box;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:14px;font-weight:400;line-height:20px;text-align:left;cursor:pointer;outline:none;-webkit-user-select:none;user-select:none}',
       '@media(hover:hover){.dcs-row:hover{background-color:var(--dsw-alias-interactive-bg-hover,rgba(128,128,128,.12))}}',
@@ -243,6 +258,36 @@ window.__ModuleLoader__.load({
           }
         }
         return fallback(key, params)
+      }
+    }
+
+    /**
+     * Remember only the chat section's open/collapsed preference. Web storage
+     * can be unavailable (private contexts, embedded shells) and is strictly
+     * optional: the section still collapses for this mounted session.
+     */
+    function readCollapsedPreference() {
+      try {
+        const storage = typeof window !== 'undefined' ? window.localStorage : undefined
+        if (!storage || typeof storage.getItem !== 'function') return false
+        return storage.getItem(COLLAPSED_STORAGE_KEY) === '1'
+      } catch {
+        return false
+      }
+    }
+
+    /** @param {boolean} collapsed */
+    function writeCollapsedPreference(collapsed) {
+      try {
+        const storage = typeof window !== 'undefined' ? window.localStorage : undefined
+        if (!storage) return
+        if (collapsed) {
+          if (typeof storage.setItem === 'function') storage.setItem(COLLAPSED_STORAGE_KEY, '1')
+        } else if (typeof storage.removeItem === 'function') {
+          storage.removeItem(COLLAPSED_STORAGE_KEY)
+        }
+      } catch {
+        // A blocked storage area must never block the collapse interaction.
       }
     }
 
@@ -776,7 +821,7 @@ window.__ModuleLoader__.load({
      * plugin. The explicit custom property and inline size still protect the
      * icons from shell button/SVG rules. `pin` is the solid context-menu glyph.
      * @param {typeof h} createElement React element factory.
-     * @param {'plus' | 'search' | 'close' | 'pin'} name icon name.
+     * @param {'plus' | 'search' | 'close' | 'pin' | 'chevron'} name icon name.
      * @param {number} [size] square edge in pixels.
      */
     function iconElement(createElement, name, size = 16) {
@@ -785,7 +830,7 @@ window.__ModuleLoader__.load({
       const common = {
         width: edge,
         height: edge,
-        viewBox: name === 'close' ? '1 1 14 14' : isPin ? '0 0 24 24' : '0 0 16 16',
+        viewBox: name === 'close' || name === 'chevron' ? '1 1 14 14' : isPin ? '0 0 24 24' : '0 0 16 16',
         fill: 'none',
         stroke: 'currentColor',
         strokeWidth: isPin ? 0 : 1,
@@ -809,6 +854,10 @@ window.__ModuleLoader__.load({
         strokeWidth: 1,
         vectorEffect: 'non-scaling-stroke',
       })
+      if (name === 'chevron') {
+        return createElement('svg', common,
+          strokePath('chevron', 'M4 6L7.29289 9.29289C7.68342 9.68342 8.31658 9.68342 8.70711 9.29289L12 6'))
+      }
       if (name === 'plus') {
         return createElement('svg', common,
           strokePath('v', 'M8 2V14'),
@@ -1105,6 +1154,7 @@ window.__ModuleLoader__.load({
       const inputRef = useRef(null)
       const searchRootRef = useRef(null)
       const [clockNow, setClockNow] = useState(() => Date.now())
+      const [collapsed, setCollapsed] = useState(() => readCollapsedPreference())
       const searchSessions = props.searchSessions
       const preferStreamSearch = props.preferStreamSearch === true
       const normalized = normalizeQuery(query)
@@ -1131,10 +1181,28 @@ window.__ModuleLoader__.load({
           }
         }
       }, [])
+      const setCollapsedPreference = useCallback((next) => {
+        setCollapsed(next)
+        writeCollapsedPreference(next)
+      }, [])
+      const toggleCollapsed = useCallback(() => {
+        if (collapsed) {
+          setCollapsedPreference(false)
+          return
+        }
+        // The title is hidden while search is open, so this only matters for
+        // a programmatic toggle. Keep the panel state internally consistent.
+        if (searchOpen) {
+          setQuery('')
+          changeSearchExpanded(false)
+        }
+        setCollapsedPreference(true)
+      }, [collapsed, searchOpen, changeSearchExpanded, setCollapsedPreference])
       const openSearch = useCallback(() => {
+        setCollapsedPreference(false)
         changeSearchExpanded(true)
         focusSearch()
-      }, [changeSearchExpanded, focusSearch])
+      }, [changeSearchExpanded, focusSearch, setCollapsedPreference])
       const closeSearch = useCallback(() => {
         setQuery('')
         changeSearchExpanded(false)
@@ -1246,6 +1314,7 @@ window.__ModuleLoader__.load({
         'aria-label': t('newChat'),
         'data-dsh-new-chat': '',
         onClick: () => {
+          if (collapsed) setCollapsedPreference(false)
           if (typeof props.startChat === 'function') props.startChat()
         },
       }, iconElement(h, 'plus', 16))
@@ -1305,10 +1374,23 @@ window.__ModuleLoader__.load({
       const actionsClass = 'dcs-header-actions' + (searchOpen ? ' dcs-header-actions-hidden' : '')
       const slotClass = 'dcs-search-slot' + (searchOpen ? ' dcs-search-slot-expanded' : '')
       const shellClass = 'dcs-search-shell' + (searchOpen ? ' dcs-search-shell-expanded' : '')
+      const collapseLabel = t(collapsed ? 'expandChat' : 'collapseChat')
 
       const header = h('div', { className: headerClass, 'data-dsh-chat-header': '' },
         h('span', { className: titleClass },
-          h('span', { className: 'dcs-header-label' }, t('chat'))),
+          h('button', {
+            type: 'button',
+            className: 'dcs-header-toggle',
+            title: collapseLabel,
+            'aria-label': collapseLabel,
+            'aria-expanded': !collapsed,
+            'aria-controls': 'dsh-chat-section-body',
+            'data-dsh-chat-collapse-toggle': '',
+            onClick: toggleCollapsed,
+          },
+          h('span', { className: 'dcs-header-label' }, t('chat')),
+          h('span', { className: 'dcs-collapse-chevron', 'aria-hidden': 'true' },
+            iconElement(h, 'chevron', 14)))),
         h('div', { className: slotClass },
           h('div', {
             ref: searchRootRef,
@@ -1328,25 +1410,36 @@ window.__ModuleLoader__.load({
           }, model.chat.map(renderChatRow))
         : h('div', { key: 'empty', className: 'dcs-empty' }, model.sessionsPending ? t('loading') : t('noChats'))
 
+      const body = h('div', {
+        key: 'body',
+        id: 'dsh-chat-section-body',
+        className: 'dcs-chat-body',
+        hidden: collapsed,
+        'data-dsh-chat-body': '',
+      }, collapsed
+        ? null
+        : searchOpen
+          ? h(GlobalSearchResults, {
+              key: 'global-search',
+              query,
+              remote,
+              sessions: props.sessions,
+              workspaces: props.workspaces,
+              t,
+              limit: props.searchResultLimit,
+              onPick: pickResult,
+            })
+          : closedContent)
+
       return h('section', {
         className: 'dcs-panel',
         'aria-label': t('chatAria'),
         'data-dsh-chat-sidebar': '',
         'data-dsh-chat-section': '',
+        'data-dsh-chat-collapsed': collapsed ? 'true' : undefined,
       },
       header,
-      searchOpen
-        ? h(GlobalSearchResults, {
-            key: 'global-search',
-            query,
-            remote,
-            sessions: props.sessions,
-            workspaces: props.workspaces,
-            t,
-            limit: props.searchResultLimit,
-            onPick: pickResult,
-          })
-        : closedContent)
+      body)
     }
 
     /**
@@ -1529,6 +1622,7 @@ window.__ModuleLoader__.load({
         SEARCH_DEBOUNCE_MS,
         SEARCH_RESULT_LIMIT,
         MAX_QUERY_LENGTH,
+        COLLAPSED_STORAGE_KEY,
         ENHANCED_MARK,
         ORIGINAL_MARK,
         WORKSPACE_SLOT,
@@ -1537,6 +1631,8 @@ window.__ModuleLoader__.load({
         EN,
         fallbackTranslator,
         makeTranslator,
+        readCollapsedPreference,
+        writeCollapsedPreference,
         projectedPreset,
         relativeTimeBucket,
         formatRowTime,
